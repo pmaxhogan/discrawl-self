@@ -5,7 +5,7 @@ This file is the build contract for an AI agent working in this repo.
 Goal:
 
 - build a local-first Discord guild crawler
-- mirror all guild data the configured bot can access
+- mirror all guild data the configured token can access
 - store it in SQLite
 - support fast text search, semantic search, and raw SQL
 - support one-shot backfill and long-running live sync
@@ -68,7 +68,7 @@ An agent should assume:
 - Go is installed and modern
 - user is Peter
 - user keeps many secrets in `~/.profile`
-- an existing OpenClaw install may already contain usable Discord bot config
+- an existing OpenClaw install may already contain usable Discord token config
 
 ### Key file paths
 
@@ -78,9 +78,9 @@ An agent should assume:
 - `~/.openclaw/openclaw.json`
 - `~/.openclaw/openclaw.json.bak*`
 
-### Existing bot config
+### Existing Discord token config
 
-The current bot token source is expected in:
+The current token source is expected in:
 
 - `~/.openclaw/openclaw.json`
 
@@ -558,7 +558,9 @@ log_dir = "~/.discrawl/logs"
 [discord]
 token_source = "openclaw"
 openclaw_config = "~/.openclaw/openclaw.json"
-channel_account = "discord"
+account = "default"
+token_env = "DISCORD_BOT_TOKEN"
+token_kind = "user"
 
 [sync]
 concurrency = 4
@@ -591,13 +593,14 @@ Environment variables:
 
 Do not:
 
-- put bot tokens in git
+- put Discord tokens in git
 - put API keys in git
 - print secrets in normal logs
 
 Do:
 
-- load bot token from OpenClaw config path
+- load Discord token from OpenClaw config path
+- choose auth style explicitly via `discord.token_kind = "user" | "bot"`
 - load OpenAI key from env
 - redact secrets in debug and doctor output
 
@@ -607,7 +610,7 @@ Do:
 
 1. load config
 2. resolve token
-3. fetch bot identity
+3. fetch authenticated identity
 4. fetch guild metadata
 5. fetch guild channels
 6. fetch active threads

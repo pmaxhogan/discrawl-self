@@ -2,11 +2,11 @@
 
 `discrawl` mirrors Discord guild data into local SQLite so you can search, inspect, and query server history without depending on Discord search.
 
-It is a bot-token crawler. No user-token hacks. Data stays local.
+This fork is user-token-first and also supports bot tokens. Data stays local.
 
 ## What It Does
 
-- discovers every guild the configured bot can access
+- discovers every guild the configured token can access
 - syncs channels, threads, members, and message history into SQLite
 - maintains FTS5 search indexes for fast local text search
 - builds an offline member directory from archived profile payloads
@@ -21,14 +21,24 @@ Search defaults to all guilds. `sync` and `tail` default to the configured defau
 ## Requirements
 
 - Go `1.26+`
-- a Discord bot token the bot can use to read the target guilds
-- bot permissions for the channels you want archived
+- a Discord token that can read the target guilds
+- for bot tokens, bot permissions for the channels you want archived
+
+### Discord Auth Setup
+
+`discrawl-self` can authenticate with either:
+
+- a user token sent as raw `Authorization: <token>`
+- a bot token sent as `Authorization: Bot <token>`
+
+Choose auth mode with `discord.token_kind`:
+
+- `user` - default in this fork
+- `bot` - bot-compatible header formatting
 
 ### Discord Bot Setup
 
-`discrawl` needs a real bot token. Not a user token.
-
-Minimum practical setup:
+If you use a bot token, minimum practical setup:
 
 1. Create or reuse a Discord application in the Discord developer portal.
 2. Add a bot user to that application.
@@ -42,19 +52,20 @@ Minimum practical setup:
 
 Without those intents/permissions, `sync`, `tail`, member snapshots, or message content archiving will be partial or fail.
 
-### Bot Token Sources
+### Token Sources
 
 Token resolution:
 
 1. OpenClaw config, if `discord.token_source` is not `env`
 2. `DISCORD_BOT_TOKEN` or the configured `discord.token_env`
 
-`discrawl` accepts either raw token text or a value prefixed with `Bot `. It normalizes that automatically.
+`discrawl` accepts raw token text or a value prefixed with `Bot `.
+In `user` mode it sends the raw token. In `bot` mode it normalizes to `Bot <token>`.
 
 Fastest env-only path:
 
 ```bash
-export DISCORD_BOT_TOKEN="your-bot-token"
+export DISCORD_BOT_TOKEN="your-token"
 discrawl doctor
 discrawl init
 ```
@@ -62,7 +73,7 @@ discrawl init
 If you keep shell secrets in `~/.profile`, add:
 
 ```bash
-export DISCORD_BOT_TOKEN="your-bot-token"
+export DISCORD_BOT_TOKEN="your-token"
 ```
 
 Then reload your shell before running `discrawl`.
@@ -78,18 +89,19 @@ Default runtime paths:
 
 ## Install
 
-Homebrew (recommended):
+GitHub Releases:
 
 ```bash
-brew install steipete/tap/discrawl  # auto-taps steipete/tap
-discrawl --version
+gh release download --repo Microck/discrawl-self --pattern 'discrawl_*_linux_amd64.tar.gz'
+tar -xzf discrawl_*_linux_amd64.tar.gz
+./discrawl --version
 ```
 
 Build from source:
 
 ```bash
-git clone https://github.com/steipete/discrawl.git
-cd discrawl
+git clone https://github.com/Microck/discrawl-self.git
+cd discrawl-self
 go build -o bin/discrawl ./cmd/discrawl
 ./bin/discrawl --version
 ```
@@ -98,7 +110,7 @@ Examples below assume `discrawl` is on `PATH`. If you built from source without 
 
 ## Quick Start
 
-Reuse an existing OpenClaw Discord bot config:
+Reuse an existing OpenClaw Discord config:
 
 ```bash
 discrawl init --from-openclaw ~/.openclaw/openclaw.json
@@ -129,8 +141,9 @@ discrawl sync --full
 
 - confirms config can be loaded
 - shows where the token was resolved from
-- verifies bot auth
-- shows how many guilds the bot can access
+- shows which auth mode is active
+- verifies Discord auth
+- shows how many guilds the token can access
 - verifies DB + FTS wiring
 
 ## Commands
@@ -162,7 +175,7 @@ discrawl sync --channels 111,222 --since 2026-03-01T00:00:00Z
 ```
 
 `sync` already uses parallel channel workers. `--concurrency` overrides the default, and the default is auto-sized from `GOMAXPROCS` with a floor of `8` and a cap of `32`.
-`--all` ignores `default_guild_id` and fans out across every discovered guild the bot can access.
+`--all` ignores `default_guild_id` and fans out across every discovered guild the token can access.
 When `--channels` includes a forum channel id, `discrawl` expands that forum's threads and syncs their messages as part of the targeted run.
 `--since` limits initial history/bootstrap and full-history backfill to messages at or after the given RFC3339 timestamp. It does not mark older history as complete, so a later `sync --full` without `--since` can continue the backfill.
 Long runs now emit periodic progress logs to stderr so large backfills do not look hung.
@@ -264,7 +277,7 @@ Notes:
 - `search` matches names plus any offline profile fields present in the archived member payload
 - `show` accepts a user id or query; if it resolves to one member, it also shows recent messages
 - extracted profile fields may include `bio`, `pronouns`, `location`, `website`, `x`, `github`, and discovered URLs
-- if the bot cannot see a field from Discord, `discrawl` cannot invent it; this is strictly archive-based offline data
+- if the token cannot see a field from Discord, `discrawl` cannot invent it; this is strictly archive-based offline data
 
 Typical workflow:
 
@@ -344,6 +357,7 @@ token_source = "openclaw"
 openclaw_config = "~/.openclaw/openclaw.json"
 account = "default"
 token_env = "DISCORD_BOT_TOKEN"
+token_kind = "user"
 
 [sync]
 concurrency = 16
@@ -369,6 +383,7 @@ Config override rules:
 - `--config` beats everything
 - `DISCRAWL_CONFIG` overrides the default config path
 - `discord.token_source = "env"` forces env-only token lookup
+- `discord.token_kind = "user" | "bot"` chooses auth header style
 
 ## Embeddings
 
@@ -400,7 +415,7 @@ Set `sync.attachment_text = false` if you want to keep attachment metadata and f
 
 ## Security
 
-- do not commit bot tokens or API keys
+- do not commit Discord tokens or API keys
 - default config lives in your home directory, not inside the repo
 - CI runs secret scanning with `gitleaks`
 - `doctor` reports token source, not token contents

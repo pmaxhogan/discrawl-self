@@ -1,5 +1,5 @@
 ---
-summary: "Release checklist for discrawl (GitHub release binaries via GoReleaser + Homebrew tap update)"
+summary: "Release checklist for discrawl-self (GitHub release binaries via GoReleaser)"
 ---
 
 # Releasing `discrawl`
@@ -7,10 +7,9 @@ summary: "Release checklist for discrawl (GitHub release binaries via GoReleaser
 Always do all steps below. No partial releases.
 
 Assumptions:
-- Repo: `steipete/discrawl`
+- Repo: `Microck/discrawl-self`
 - Binary: `discrawl`
 - GoReleaser config: `.goreleaser.yaml`
-- Homebrew tap repo: `~/Projects/homebrew-tap`
 
 ## 0) Prereqs
 
@@ -67,26 +66,25 @@ Confirm assets exist for:
 - `windows_amd64`
 - `windows_arm64`
 
-## 5) Update Homebrew tap
+## 5) Verify install paths
 
-`discrawl` ships a binary formula in `~/Projects/homebrew-tap/Formula/discrawl.rb` that points at the GitHub release archives.
+After tagging a real release, verify the two supported install paths:
 
-After tagging a real release:
+1. GitHub release archive download
+2. source build from the fork
 
-1. update the formula `version`
-2. update the per-platform release archive `sha256` values
-3. test local install + version output
-4. commit + push `homebrew-tap`
+This fork intentionally keeps the upstream module path for lower drift, so it does not document `go install github.com/Microck/discrawl-self/...` as a supported path.
 
 Useful commands:
 
 ```sh
-curl -L -o /tmp/discrawl-darwin-arm64.tgz https://github.com/steipete/discrawl/releases/download/vX.Y.Z/discrawl_X.Y.Z_darwin_arm64.tar.gz
+curl -L -o /tmp/discrawl-darwin-arm64.tgz https://github.com/Microck/discrawl-self/releases/download/vX.Y.Z/discrawl_X.Y.Z_darwin_arm64.tar.gz
 shasum -a 256 /tmp/discrawl-darwin-arm64.tgz
-brew uninstall discrawl || true
-brew install steipete/tap/discrawl
-discrawl --version
-brew info steipete/tap/discrawl
+tar -xzf /tmp/discrawl-darwin-arm64.tgz -C /tmp
+/tmp/discrawl --version
+git clone https://github.com/Microck/discrawl-self.git /tmp/discrawl-self-src
+go build -o /tmp/discrawl-src /tmp/discrawl-self-src/cmd/discrawl
+/tmp/discrawl-src --version
 ```
 
 ## Notes
