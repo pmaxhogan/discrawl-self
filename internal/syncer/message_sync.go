@@ -294,7 +294,7 @@ func (s *Syncer) bootstrapChannelHistory(ctx context.Context, channel *discordgo
 		if len(page) == 0 {
 			break
 		}
-		pageNewest, err := s.persistMessagePage(ctx, page, channel.Name, embeddings)
+		pageNewest, err := s.persistMessagePage(ctx, channel.GuildID, page, channel.Name, embeddings)
 		if err != nil {
 			return messageCount, err
 		}
@@ -324,7 +324,7 @@ func (s *Syncer) syncForwardPages(ctx context.Context, channel *discordgo.Channe
 		if len(page) == 0 {
 			break
 		}
-		pageNewest, err := s.persistMessagePage(ctx, page, channelName, embeddings)
+		pageNewest, err := s.persistMessagePage(ctx, channel.GuildID, page, channelName, embeddings)
 		if err != nil {
 			return messageCount, newest, err
 		}
@@ -355,7 +355,7 @@ func (s *Syncer) syncBackfillPages(ctx context.Context, channel *discordgo.Chann
 			}
 			break
 		}
-		pageNewest, err := s.persistMessagePage(ctx, page, channelName, embeddings)
+		pageNewest, err := s.persistMessagePage(ctx, channel.GuildID, page, channelName, embeddings)
 		if err != nil {
 			return messageCount, newest, err
 		}
@@ -380,7 +380,12 @@ func (s *Syncer) syncBackfillPages(ctx context.Context, channel *discordgo.Chann
 	return messageCount, newest, nil
 }
 
-func (s *Syncer) persistMessagePage(ctx context.Context, messages []*discordgo.Message, channelName string, embeddings bool) (string, error) {
+func (s *Syncer) persistMessagePage(ctx context.Context, guildID string, messages []*discordgo.Message, channelName string, embeddings bool) (string, error) {
+	for _, message := range messages {
+		if message != nil && message.GuildID == "" {
+			message.GuildID = guildID
+		}
+	}
 	mutations, newest, err := buildMessageMutations(ctx, messages, channelName, embeddings, s.attachmentTextEnabled)
 	if err != nil {
 		return "", err
